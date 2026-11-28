@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const ENDPOINT = "https://fmrmiylqjokyrsztfmgp.supabase.co/functions/v1/subscriber-action";
+  const ENDPOINT = "https://ekqhkkdastbmnrhxbtsi.supabase.co/functions/v1/subscriber-action;
 
   function setStatus(form, type, msg) {
     const box = form.querySelector("[data-su-status]");
