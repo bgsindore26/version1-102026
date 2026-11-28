@@ -1,234 +1,102 @@
-/* ============================================================
-   MyPersonalCreditScore.com — Visitor Tracker v1.0
-   Sends to Supabase. Times in US Eastern.
-   ============================================================ */
-(function () {
-  "use strict";
+// Supabase Edge Function: track-visitor
+// Receives tracker payloads, inserts into visitor_events.
 
-  // ---------- CONFIG ----------
-  const ENDPOINT = "https://fmrmiylqjokyrsztfmgp.supabase.co/functions/v1/track-visitor";
-  const SITE_NAME = "MyPersonalCreditScore.com";
-  const DEBUG = false; // set true only while testing
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-  // ---------- EST TIMESTAMP ----------
-  function estTimestamp() {
-    const now = new Date();
-    try {
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/New_York",
-        year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", second: "2-digit",
-        hour12: false,
-      }).formatToParts(now).reduce((a, p) => (a[p.type] = p.value, a), {});
+const SUPABASE_URL       = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE_KEY   = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-      const tzName = new Intl.DateTimeFormat("en-US", {
-        timeZone: "America/New_York",
-        timeZoneName: "longOffset",
-      }).formatToParts(now).find(p => p.type === "timeZoneName").value;
+// Comma-separated list of origins allowed to POST. Update as needed.
+const ALLOWED_ORIGINS = [
+  "https://mypersonalcreditscore.com",
+  "https://www.mypersonalcreditscore.com",
+  "https://mypersonalcreditscore.pages.dev",   // ← if using Cloudflare Pages
+  "http://localhost:8788",                     // ← local dev
+];
 
-      const offset = tzName.replace("GMT", "") || "-05:00";
-      return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}${offset}`;
-    } catch (e) {
-      return now.toISOString();
-    }
+function corsHeaders(origin: string | null) {
+  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    "Access-Control-Allow-Origin": allow,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "content-type",
+    "Vary": "Origin",
+  };
+}
+
+serve(async (req) => {
+  const origin = req.headers.get("origin");
+
+  // CORS preflight
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders(origin) });
+  }
+  if (req.method !== "POST") {
+    return new Response("Method not allowed", { status: 405, headers: corsHeaders(origin) });
   }
 
-  // ---------- PAGE DETECTION ----------
-  const PAGE_MAP = [
-    ["unsubscribe",   "Unsubscribe"],
-    ["unsub",         "Unsubscribe"],
-    ["thankyou",      "Thank You"],
-    ["thanks",        "Thank You"],
-    ["privacy",       "Privacy"],
-    ["terms",         "Terms"],
-    ["disclosure",    "Disclosures"],
-    ["about",         "About"],
-    ["contact",       "Contact"],
-    ["sitemap",       "Sitemap"],
-    ["partner",       "Partners"],
-    ["blog",          "Blog"],
-    ["404",           "Not Found"],
-  ];
-
-  function detectPageInfo() {
-    const path = window.location.pathname.toLowerCase();
-    // strip .html for matching
-    const clean = path.replace(/\.html?$/, "");
-    const pageName = PAGE_MAP.find(([key]) => clean.includes(key))?.[1] || "Home";
-
-    return {
-      site: SITE_NAME,
-      pageName,
-      href: window.location.href,
-      path: window.location.pathname,
-      lang: document.documentElement.lang || "en",
-    };
+  let body: any;
+  try {
+    // sendBeacon may send text/plain or application/json depending on browser
+    const raw = await req.text();
+    body = JSON.parse(raw);
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
+      status: 400,
+      headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
+    });
   }
 
-  // ---------- IDs ----------
-  function getUserId() {
-    let id = localStorage.getItem("_mpcs_uid");
-    if (!id) {
-      id = "u_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
-      localStorage.setItem("_mpcs_uid", id);
-    }
-    return id;
-  }
-  function getSessionId() {
-    let sid = sessionStorage.getItem("_mpcs_sid");
-    if (!sid) {
-      sid = "s_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
-      sessionStorage.setItem("_mpcs_sid", sid);
-    }
-    return sid;
-  }
-  function getLandingPage() {
-    let lp = sessionStorage.getItem("_mpcs_landing");
-    if (!lp) {
-      lp = window.location.href;
-      sessionStorage.setItem("_mpcs_landing", lp);
-    }
-    return lp;
-  }
-
-  // ---------- SEND ----------
-  async function track(eventData) {
-    try {
-      const info = detectPageInfo();
-
-      const payload = {
-        event_type: eventData.event_type || "pageview",
-        site: info.site,
-        page: info.href,
-        page_path: info.path,
-        page_name: info.pageName,
-        page_lang: info.lang,
-        referrer: document.referrer || "",
-        landing_page: getLandingPage(),
-
-        browser: navigator.userAgent,
-        device: /Mobi|Android/i.test(navigator.userAgent) ? "Mobile" : "Desktop",
-        screen: screen.width + "x" + screen.height,
-        language: navigator.language,
-        timezone: "America/New_York",
-
-        user_id: getUserId(),
-        session_id: getSessionId(),
-
-        utm_source: new URLSearchParams(location.search).get("utm_source") || "",
-        utm_medium: new URLSearchParams(location.search).get("utm_medium") || "",
-        utm_campaign: new URLSearchParams(location.search).get("utm_campaign") || "",
-
-        client_ts_est: estTimestamp(),
-        client_ts_utc: new Date().toISOString(),
-
-        ...eventData,
-      };
-
-      const res = await fetch(ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        keepalive: true,
-      });
-
-      if (DEBUG) console.log("📤", payload.event_type, "→", res.status, payload);
-    } catch (e) {
-      if (DEBUG) console.warn("Tracker error:", e);
-    }
-  }
-
-  // Expose so page-specific scripts can call it
-  window.__TRACK__ = track;
-
-  // ---------- PAGEVIEW ----------
-  const startTime = Date.now();
-  function firePageview() {
-    setTimeout(() => track({ event_type: "pageview" }), 400);
-  }
-  if (document.readyState === "complete") firePageview();
-  else window.addEventListener("load", firePageview);
-
-  // ---------- PARTNER CLICKS (high value) ----------
-  document.addEventListener("click", function (e) {
-    const card = e.target.closest && e.target.closest("a.card");
-    if (card) {
-      track({
-        event_type: "partner_click",
-        partner: (card.querySelector("h3") || {}).textContent || "unknown",
-        destination: card.getAttribute("href") || "",
-      });
-      return;
-    }
-
-    // Any other outbound link
-    const a = e.target.closest && e.target.closest("a[href^='http']");
-    if (a && !a.href.includes(location.hostname)) {
-      track({
-        event_type: "outbound_click",
-        destination: a.href,
-        element: a.tagName,
-        element_id: a.id || "",
-        element_class: a.className || "",
-      });
-    }
+  const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false },
   });
 
-  // ---------- SCROLL MILESTONES ----------
-  let maxScroll = 0, scrollTimer;
-  window.addEventListener("scroll", function () {
-    clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(function () {
-      const docH = document.documentElement.scrollHeight - window.innerHeight;
-      if (docH <= 0) return;
-      const pct = Math.min(100, Math.floor((window.scrollY / docH) * 100));
-      const milestone = Math.floor(pct / 25) * 25;
-      if (milestone > maxScroll && milestone > 0) {
-        maxScroll = milestone;
-        track({ event_type: "scroll", scroll_percent: maxScroll });
-      }
-    }, 400);
+  // Whitelist fields we accept (prevents someone stuffing random columns)
+  const row = {
+    event_type:      String(body.event_type ?? "pageview").slice(0, 64),
+    site:            body.site ?? null,
+    page:            body.page ?? null,
+    page_path:       body.page_path ?? null,
+    page_name:       body.page_name ?? null,
+    page_lang:       body.page_lang ?? null,
+    referrer:        body.referrer ?? null,
+    landing_page:    body.landing_page ?? null,
+    browser:         body.browser ?? null,
+    device:          body.device ?? null,
+    screen:          body.screen ?? null,
+    language:        body.language ?? null,
+    timezone:        body.timezone ?? null,
+    user_id:         body.user_id ?? null,
+    session_id:      body.session_id ?? null,
+    utm_source:      body.utm_source ?? null,
+    utm_medium:      body.utm_medium ?? null,
+    utm_campaign:    body.utm_campaign ?? null,
+    partner:         body.partner ?? null,
+    destination:     body.destination ?? null,
+    scroll_percent:  Number.isFinite(+body.scroll_percent) ? +body.scroll_percent : null,
+    time_spent:      Number.isFinite(+body.time_spent)     ? +body.time_spent     : null,
+    has_token:       typeof body.has_token === "boolean" ? body.has_token : null,
+    token_prefix:    body.token_prefix ?? null,
+    has_email_param: typeof body.has_email_param === "boolean" ? body.has_email_param : null,
+    email_domain:    body.email_domain ?? null,
+    reason:          body.reason ?? null,
+    client_ts_est:   body.client_ts_est ?? null,   // ISO string with offset
+    raw:             body,
+  };
+
+  const { error } = await supabase.from("visitor_events").insert(row);
+
+  if (error) {
+    console.error("insert error:", error);
+    return new Response(JSON.stringify({ ok: false, error: error.message }), {
+      status: 500,
+      headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
+    });
+  }
+
+  return new Response(JSON.stringify({ ok: true }), {
+    status: 200,
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
   });
-
-  // ---------- TIME ON PAGE ----------
-  let sent = false;
-  function sendTimeSpent() {
-    if (sent) return;
-    sent = true;
-    const seconds = Math.round((Date.now() - startTime) / 1000);
-    if (seconds < 3) return;
-
-    const info = detectPageInfo();
-    const payload = {
-      event_type: "time_spent",
-      site: info.site,
-      page: info.href,
-      page_name: info.pageName,
-      page_lang: info.lang,
-      time_spent: seconds,
-      user_id: getUserId(),
-      session_id: getSessionId(),
-      device: /Mobi|Android/i.test(navigator.userAgent) ? "Mobile" : "Desktop",
-      client_ts_est: estTimestamp(),
-      client_ts_utc: new Date().toISOString(),
-    };
-
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon(ENDPOINT, new Blob([JSON.stringify(payload)], { type: "application/json" }));
-    } else {
-      fetch(ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        keepalive: true,
-      });
-    }
-  }
-  window.addEventListener("beforeunload", sendTimeSpent);
-  window.addEventListener("pagehide", sendTimeSpent);
-
-  if (DEBUG) {
-    const i = detectPageInfo();
-    console.log("📊 Tracker ready:", i.pageName, "(" + i.site + ")");
-  }
-})();
+});
