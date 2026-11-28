@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subscribe | MyPersonalCreditScore.com</title>
+<meta name="description" content="Subscribe to MyPersonalCreditScore.com updates for credit tips and partner offers.">
+<meta name="robots" content="noindex, follow">
+<link rel="icon" href="/logos/mpcslogo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0a1a4a; --blue:#0a55ff; --cyan:#12d4ff; --green:#00d95f;
+    --ink:#0a1a4a; --muted:#5b6b8c; --line:#e6ecf7; --bg:#fff; --soft:#f5f8ff;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Nunito',system-ui,sans-serif;color:var(--ink);background:var(--bg);
+    line-height:1.55;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;min-height:100vh}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 1.5rem;width:100%}
+
+  header{padding:1.25rem 0;border-bottom:1px solid var(--line);background:rgba(255,255,255,.9);
+    backdrop-filter:blur(10px);position:sticky;top:0;z-index:20}
+  .logo{display:inline-flex;align-items:center;gap:.9rem;font-weight:900;letter-spacing:-.04em}
+  .wordmark{display:flex;flex-direction:column;line-height:.95;font-weight:900;letter-spacing:-.04em}
+  .wordmark .l1{font-size:1.4rem;color:var(--navy)}
+  .wordmark .l1 b{color:#1f7fd6}
+  .wordmark .l2{font-size:1.4rem;color:var(--blue)}
+  .wordmark .l3{font-size:.85rem;color:var(--green);align-self:flex-end;margin-top:.15rem}
+
+  main{flex:1;display:grid;place-items:center;padding:4rem 1rem}
+  .card{max-width:560px;width:100%;background:#fff;border:1.5px solid var(--line);
+    border-radius:22px;padding:2.4rem 2rem;box-shadow:0 20px 60px -30px rgba(10,85,255,.35)}
+  .card h1{font-size:2rem;font-weight:900;letter-spacing:-.03em;margin-bottom:.5rem}
+  .card p{color:var(--muted);font-weight:600;margin-bottom:1.6rem}
+  label{display:block;font-size:.85rem;font-weight:800;color:var(--navy);margin-bottom:.5rem;letter-spacing:.02em}
+  input[type=email]{
+    width:100%;padding:.9rem 1.1rem;border:1.5px solid var(--line);border-radius:12px;
+    font-family:inherit;font-size:1rem;color:var(--ink);background:#fff;transition:border-color .15s;
+  }
+  input[type=email]:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 4px rgba(18,212,255,.15)}
+  button[type=submit]{
+    margin-top:1rem;width:100%;padding:1rem;border:none;border-radius:12px;cursor:pointer;
+    background:linear-gradient(135deg,var(--cyan),var(--blue));
+    color:#fff;font-family:inherit;font-weight:900;font-size:1rem;letter-spacing:.02em;
+    transition:transform .15s,opacity .15s;
+  }
+  button[type=submit]:hover:not(:disabled){transform:translateY(-2px)}
+  button[type=submit]:disabled{opacity:.6;cursor:not-allowed}
+  button[type=submit][data-busy="1"]::after{content:" …"}
+
+  [data-su-status]{margin-top:1rem;padding:.75rem 1rem;border-radius:10px;font-weight:700;font-size:.92rem}
+  [data-su-status][data-type="success"]{background:#e6fff0;color:#086d32;border:1px solid #b8f0cc}
+  [data-su-status][data-type="error"]  {background:#fff0f0;color:#a4001d;border:1px solid #f5c2c7}
+  [data-su-status][data-type="info"]   {background:#eef4ff;color:#0a55ff;border:1px solid #c9dbff}
+  [data-su-status][hidden]{display:none}
+
+  .foot{margin-top:1.4rem;font-size:.82rem;color:var(--muted);text-align:center;font-weight:600}
+  .foot a{color:var(--blue);font-weight:800}
+  .foot a:hover{color:var(--green)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="MyPersonalCreditScore.com home">
+      <span class="wordmark">
+        <span class="l1">my<b>personal</b></span>
+        <span class="l2">creditscore</span>
+        <span class="l3">.COM</span>
+      </span>
+    </a>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h1>Stay in the loop</h1>
+    <p>Get credit tips and new partner offers. No spam. Unsubscribe anytime.</p>
+
+    <form data-su-mode="subscribe" novalidate>
+      <label for="email-sub">Email address</label>
+      <input id="email-sub" type="email" name="email" placeholder="you@example.com" autocomplete="email" required>
+      <button type="submit">Subscribe</button>
+      <div data-su-status hidden></div>
+    </form>
+
+    <p class="foot">
+      Changed your mind? <a href="/unsubscribe.html">Unsubscribe here</a>
+    </p>
+  </div>
+</main>
+
+<script src="/tracker.js" defer></script>
+<script src="/subscribe-unsubscribe.js" defer></script>
+</body>
+</html>
